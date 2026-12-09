@@ -2,6 +2,7 @@ package saga
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/go-playground/validator/v10"
 
@@ -248,7 +249,9 @@ func (t *Transactional) notifyClose() {
 	t.conn.NotifyClose(closeReceiver)
 
 	go func() {
-		_ = <-closeReceiver
+		if closeErr := <-closeReceiver; closeErr != nil {
+			log.Printf("rabbitmq connection closed: %v", closeErr)
+		}
 		t.isConnected = false
 	}()
 }

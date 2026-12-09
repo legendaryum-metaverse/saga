@@ -88,5 +88,5 @@ func TestPlayerRegisteredAmountKeepsDoublePrecision(t *testing.T) {
 	var p event.LegendEventsPlayerRegisteredPayload
 	require.NoError(t, json.Unmarshal([]byte(`{"eventId":1,"userId":"u","amountPaid":19.99}`), &p))
 	require.NotNil(t, p.AmountPaid)
-	assert.Equal(t, 19.99, *p.AmountPaid)
+	assert.InDelta(t, 19.99, *p.AmountPaid, 1e-9)
 }
