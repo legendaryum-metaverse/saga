@@ -83,3 +83,10 @@ func TestAuthNewUserPayloadCreatedAtIsOptional(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`{"id":"1","createdAt":"2026-12-09T10:00:00Z"}`), &withDate))
 	assert.Equal(t, "2026-12-09T10:00:00Z", withDate.CreatedAt)
 }
+
+func TestPlayerRegisteredAmountKeepsDoublePrecision(t *testing.T) {
+	var p event.LegendEventsPlayerRegisteredPayload
+	require.NoError(t, json.Unmarshal([]byte(`{"eventId":1,"userId":"u","amountPaid":19.99}`), &p))
+	require.NotNil(t, p.AmountPaid)
+	assert.Equal(t, 19.99, *p.AmountPaid)
+}

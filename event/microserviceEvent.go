@@ -951,7 +951,7 @@ type LegendEventsNewEventCreatedPayload struct {
 	StartDate          string              `json:"startDate"`
 	EndDate            string              `json:"endDate"`
 	MaxPlayers         *int                `json:"maxPlayers,omitempty"`
-	TicketPriceUsd     *float32            `json:"ticketPriceUsd,omitempty"`
+	TicketPriceUsd     *float64            `json:"ticketPriceUsd,omitempty"`
 	IsFreeTournament   bool                `json:"isFreeTournament"`
 	NotificationConfig *NotificationConfig `json:"notificationConfig,omitempty"`
 }
@@ -988,7 +988,7 @@ type LegendEventsPlayerRegisteredPayload struct {
 	EventID      int      `json:"eventId"`
 	UserID       string   `json:"userId"`
 	PaymentID    *string  `json:"paymentId,omitempty"`
-	AmountPaid   *float32 `json:"amountPaid,omitempty"`
+	AmountPaid   *float64 `json:"amountPaid,omitempty"`
 	IsFree       bool     `json:"isFree"`
 	RegisteredAt string   `json:"registeredAt"`
 }
