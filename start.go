@@ -248,7 +248,7 @@ func (t *Transactional) notifyClose() {
 	t.conn.NotifyClose(closeReceiver)
 
 	go func() {
-		<-closeReceiver
+		_ = <-closeReceiver
 		t.isConnected = false
 	}()
 }
