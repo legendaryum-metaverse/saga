@@ -206,6 +206,7 @@ type AuthNewUserPayload struct {
 	Email        string `json:"email"`
 	Username     string `json:"username"`
 	Userlastname string `json:"userlastname"`
+	CreatedAt    string `json:"createdAt,omitempty"`
 }
 
 func (AuthNewUserPayload) Type() MicroserviceEvent {

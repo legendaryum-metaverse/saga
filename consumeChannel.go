@@ -3,6 +3,7 @@ package saga
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -42,17 +43,16 @@ func (c *ConsumeChannel) NackWithDelay(delay time.Duration, maxRetries int32) (i
 		return 0, 0, fmt.Errorf("error nacking message: %w", err)
 	}
 
-	var count int32
-	if retryCount, ok := c.msg.Headers["x-retry-count"]; ok {
-		count = retryCount.(int32)
-	}
-	count++
+	count := nextRetryCount(c.msg.Headers)
 
 	if count > maxRetries {
-		fmt.Printf("MAX NACK RETRIES REACHED: %d - NACKING %s - %s", maxRetries, c.queueName, c.msg.Body)
+		logMaxRetriesReached(c.queueName, maxRetries)
 		return count, delay, nil
 	}
 
+	if c.msg.Headers == nil {
+		c.msg.Headers = amqp.Table{}
+	}
 	c.msg.Headers["x-retry-count"] = count
 	err = c.publishNackEvent(delay)
 	if err != nil {
@@ -71,29 +71,20 @@ func (c *ConsumeChannel) NackWithFibonacciStrategy(maxOccurrence, maxRetries int
 		return 0, 0, 0, fmt.Errorf("error nacking message: %w", err)
 	}
 
-	var count int32
-	if retryCount, ok := c.msg.Headers["x-retry-count"]; ok {
-		count = retryCount.(int32)
-	}
-	count++
+	count := nextRetryCount(c.msg.Headers)
 
-	var occurrence int32
-	if o, ok := c.msg.Headers["x-occurrence"]; ok {
-		occurrence = o.(int32)
-		if occurrence >= maxOccurrence {
-			// the occurrence is reset to 0 to avoid large delay in the next nack
-			occurrence = 0
-		}
-	}
-	occurrence++
+	occurrence := nextOccurrence(c.msg.Headers, maxOccurrence)
 
 	delay := time.Duration(fibonacci(int(occurrence))) * time.Second
 
 	if count > maxRetries {
-		fmt.Printf("MAX NACK RETRIES REACHED: %d - NACKING %s - %s", maxRetries, c.queueName, c.msg.Body)
+		logMaxRetriesReached(c.queueName, maxRetries)
 		return count, delay, occurrence, nil
 	}
 
+	if c.msg.Headers == nil {
+		c.msg.Headers = amqp.Table{}
+	}
 	c.msg.Headers["x-retry-count"] = count
 	c.msg.Headers["x-occurrence"] = occurrence
 
@@ -154,4 +145,33 @@ func (c *ConsumeChannel) publishNackEvent(delay time.Duration) error {
 		}
 	}
 	return nil
+}
+
+func headerInt32(headers amqp.Table, key string) int32 {
+	switch v := headers[key].(type) {
+	case int32:
+		return v
+	case int64:
+		return int32(v)
+	case int:
+		return int32(v)
+	default:
+		return 0
+	}
+}
+
+func nextRetryCount(headers amqp.Table) int32 {
+	return headerInt32(headers, "x-retry-count") + 1
+}
+
+func nextOccurrence(headers amqp.Table, maxOccurrence int32) int32 {
+	occurrence := headerInt32(headers, "x-occurrence")
+	if occurrence >= maxOccurrence {
+		occurrence = 0
+	}
+	return occurrence + 1
+}
+
+func logMaxRetriesReached(queueName string, maxRetries int32) {
+	log.Printf("MAX NACK RETRIES REACHED: %d - NACKING %s", maxRetries, queueName)
 }
