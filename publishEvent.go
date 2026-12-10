@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,41 +18,41 @@ var (
 	publishConnection *amqp.Connection
 )
 
+var publishMu sync.Mutex
+
 func getPublishConnection() (*amqp.Connection, error) {
-	if publishConnection != nil {
-		if publishConnection.IsClosed() {
-			publishConnection = nil
-			return getPublishConnection()
-		}
+	if publishConnection != nil && !publishConnection.IsClosed() {
 		return publishConnection, nil
 	}
+	publishConnection = nil
+	sendChannel = nil
 	if RabbitUri == "" {
 		return nil, fmt.Errorf("RabbitUri is not set")
 	}
-	var err error
-	publishConnection, err = amqp.Dial(RabbitUri)
+	conn, err := amqp.Dial(RabbitUri)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to RabbitMQ: %w", err)
 	}
+	publishConnection = conn
 	return publishConnection, nil
 }
 
 func getSendChannel() (*amqp.Channel, error) {
-	if sendChannel != nil {
-		if sendChannel.IsClosed() {
-			sendChannel = nil
-			return getSendChannel()
-		}
+	publishMu.Lock()
+	defer publishMu.Unlock()
+	if sendChannel != nil && !sendChannel.IsClosed() {
 		return sendChannel, nil
 	}
+	sendChannel = nil
 	conn, err := getPublishConnection()
 	if err != nil {
 		return nil, err
 	}
-	sendChannel, err = conn.Channel()
+	ch, err := conn.Channel()
 	if err != nil {
 		return nil, fmt.Errorf("failed to open a channel: %w", err)
 	}
+	sendChannel = ch
 	return sendChannel, nil
 }
 
